@@ -45,14 +45,16 @@ con estrés. Tocar una opción elegida la desmarca; lo no respondido queda en bl
 automático (hora y minutos hasta apagarla). Si la apagó el sensor, no pregunta sentadillas.
 
 - **Aprendizaje:** las sentadillas declaradas y los sensores desde 30 s antes de la primera sentadilla contada (o
-  los últimos 3 min) se suman a los posteriores de la preconfiguración con **peso 0,2**: una alarma vale la quinta
+  los últimos 3 min) se suman a la evidencia de la preconfiguración con **peso 0,2**: una alarma vale la quinta
   parte de un paso de preconfiguración, y el rato quieto aporta como mucho las ventanas negativas de una falsación
-  de 20 s. Así la preconfiguración «enfría» los cambios. Si la detección cambia, la exigencia vuelve a ×1 (los
-  parámetros nuevos ya reflejan cómo detectas). La detección cambia sola solo si otra combinación es **claramente mejor**: probabilidad posterior
+  de 20 s. Así la preconfiguración «enfría» los cambios. Con cada alarma, la población del algoritmo genético
+  (ver «Afinado genético») cría una generación y todos se evalúan con la preconfiguración y las alarmas guardadas
+  (las más recientes, ~50 min de sensores; las más antiguas se olvidan). Si la detección cambia, la exigencia vuelve a ×1 (los
+  parámetros nuevos ya reflejan cómo detectas). La detección cambia sola solo si otro individuo es **claramente mejor**: probabilidad posterior
   ≈ 97,5 % de mayor utilidad (aproximación normal, conservadora). En las pruebas automáticas, ni una alarma en que los
   parámetros no vieron ninguna sentadilla los cambia; recién la tercera seguida. Si cambian, la validación anterior
-  queda como «sin validar». Las preconfiguraciones hechas antes de esta versión no guardaban la evidencia: hay que
-  preconfigurar una vez más para que aprenda. Importar parámetros descarta esa evidencia (no corresponde a la
+  queda como «sin validar». Las preconfiguraciones hechas antes de esta versión guardaban la evidencia de otra
+  forma: hay que preconfigurar una vez más para que aprenda. Importar parámetros descarta esa evidencia (no corresponde a la
   calibración importada).
 - **Resumen en la app** (tarjeta «Registro de mañanas»): por alcohol, tabaco, estrés y 7 h o más en cama, cuántas
   mañanas, ánimo medio (−1 a +1) y minutos hasta apagarla. **Exportar registro (CSV)**: una fila por mañana
@@ -97,7 +99,7 @@ vieja; al reinstalar la nueva, los parámetros reaparecen).
 
 ### Pasos
 
-Las series de 10 sentadillas (30–60 en total) van **intercaladas** con 6 pruebas de falsación de 20 s, para que el
+Las series de 10 sentadillas (30–60 en total) van **intercaladas** con 8 pruebas de falsación de 20 s, para que el
 modelo aprenda desde el inicio qué es y qué no es una sentadilla y para repartir la fatiga. Antes de cada paso se ve
 un GIF de la postura. Un pitido marca el inicio y, en las falsaciones, también el final, porque con el teléfono contra
 el pecho no se ve la pantalla. Tras cada paso la app dice cuánto contó y pregunta qué hiciste realmente; si el
@@ -114,7 +116,7 @@ conteo no coincide, la diferencia queda registrada como falsos positivos o falso
 <td align="center"><img src="app/src/main/assets/guides/inclinarse.gif" width="150"><br>Falsación: inclinarse<br>(rodillas rectas)</td>
 <td align="center"><img src="app/src/main/assets/guides/brazos_lento.gif" width="150"><br>Falsación: solo brazos,<br>lento y vertical</td>
 <td align="center"><img src="app/src/main/assets/guides/brazos_rapido.gif" width="150"><br>Falsación: solo brazos,<br>rápido</td>
-<td></td>
+<td align="center"><img src="app/src/main/assets/guides/acostado.gif" width="150"><br>Falsación: acostado,<br>brazos arriba (dos veces:<br>la segunda, de otra forma)</td>
 </tr>
 </table>
 
@@ -123,23 +125,28 @@ el teléfono tanto como una sentadilla, pero no lo inclinan como el torso.
 
 ### Torso vs. brazos
 
-Además de los umbrales de amplitud y tiempo, cada ciclo candidato se mide con dos rasgos que separan el torso de
-los brazos:
+Además de los umbrales de amplitud y tiempo, cada ciclo candidato se mide con tres rasgos que separan el torso de
+los brazos y al que está de pie del que sigue en la cama:
 
 - **Inclinación**: es el ángulo máximo entre la gravedad al inicio del ciclo y la gravedad durante el ciclo, medida
   en el marco del teléfono. Con el teléfono contra el pecho, el torso se inclina al bajar (típicamente 15–45°). Si
   se mueve el teléfono vertical con los brazos, la inclinación queda en ~0°. Si se inclina la cintura con las
   rodillas rectas, se pasa de 60°.
 - **Pico máximo de aceleración**: los brazos mueven el teléfono mucho más bruscamente que el cuerpo entero.
+- **Horizontalidad**: lo más cerca de la vertical que estuvo la pantalla durante el ciclo (0° = vertical, 90° =
+  horizontal). De pie, con el teléfono contra el pecho, la pantalla pasa por la vertical al empezar a bajar (~0–20°).
+  Acostado boca arriba y estirando los brazos hacia el techo, el teléfono queda horizontal todo el ciclo (~70–90°),
+  aunque la aceleración vertical imite una sentadilla.
 
-Un ciclo que cae fuera de la ventana de inclinación o supera el pico máximo **no cuenta** (veto).
+Un ciclo que cae fuera de la ventana de inclinación, supera el pico máximo o queda demasiado horizontal **no cuenta**
+(veto).
 
 ### Modelo
 
 Cada combinación θ de parámetros define una configuración del detector: umbral de bajada y de subida
 (0,4–3,0 m/s²), tiempo mínimo bajada→subida (300/400/500 ms), pico máximo (sin límite, 12, 9, 7, 5,5, 4,5 o
-3,5 m/s²) y ventana de inclinación (mínimo 0/5/10/20°, máximo 180/90/60/45/30°). En total son 306.180
-combinaciones, y cada una tiene sus propios posteriores:
+3,5 m/s²), ventana de inclinación (mínimo 0/5/10/20°, máximo 180/90/60/45/30°) y horizontalidad máxima (sin
+veto, 60° o 40°). En total son 918.540 combinaciones, y cada una tiene sus propios posteriores:
 
 - sensibilidad S_θ ~ Beta(1 + VP_θ, 1 + FN_θ)
 - especificidad E_θ ~ Beta(1 + VN_θ, 1 + FP_θ)
@@ -156,9 +163,23 @@ La previa es uniforme, Beta(1,1).
   posteriori, **w·E[S] + (1−w)·E[E]**: la «exigencia» se adapta paso a paso y se ve en vivo en el paso siguiente.
 - **Empates**: gana el veto menos restrictivo, porque sin evidencia de trampa no se impone uno, y después el centro
   de la meseta de umbrales.
+- **Afinado genético**: la grilla solo prueba valores fijos y los conteos no distinguen un corte pegado a la trampa
+  observada de uno con margen. Al terminar la preconfiguración, una población de 40 detectores con parámetros
+  continuos parte de la mejor θ de la grilla y evoluciona 25 generaciones (torneo, cruce uniforme, mutación
+  gaussiana, elitismo); la aptitud es la misma utilidad bayesiana. Tres reglas salieron de simular usuarios:
+  - **Margen**: al elegido se le ubica cada parámetro dentro de su meseta (el tramo de valores con la misma
+    utilidad). Los umbrales van al centro; los vetos, a un tercio del lado de tus sentadillas, porque el torso las
+    repite casi iguales y las trampas varían mucho más de un día a otro.
+  - **Holgura**: una sentadilla de la preconfiguración solo vale como detectada si pasaría los vetos apretados
+    (pico −0,5 m/s², inclinación +2°/−5°, horizontalidad −5°). Sin esto, un corte a 2° de las sentadillas grabadas
+    daba 30/30 en la calibración y 25 % con sentadillas nuevas.
+  - **Variedad**: la trampa acostado se graba dos veces, la segunda «de otra forma». Las trampas que más pasaban
+    eran variantes que no se habían grabado.
+
+  La población se guarda junto con los tramos grabados y sigue evolucionando con las alarmas.
 - **Resultados**: medias posteriores con intervalos de credibilidad del 95 % (colas iguales, cuantiles exactos de la
   Beta), la traza de aprendizaje paso a paso, la comparación con los valores por defecto y el conteo por paso. El
-  peso w se cambia al final y el resultado se recalcula al instante, sin volver a analizar.
+  peso w se cambia al final y el resultado se recalcula (la grilla al instante; el genético vuelve a evolucionar).
 - **Validación** (opcional, recomendada): 10 sentadillas, caminar y solo brazos, con datos que **no** se usaron en
   el ajuste. Muestra el posterior, P(S ≥ 0,8) y P(E ≥ 0,9). Las cifras de entrenamiento son optimistas porque θ se
   eligió con esos mismos datos; las de validación no.
@@ -234,6 +255,15 @@ tarjeta solo aparece en este modo); `adb shell dpm remove-active-admin` no funci
   corre las pruebas con señales sintéticas. Verifica que los vetos atrapan los brazos, que los cuantiles coinciden con
   SciPy, que la actualización incremental coincide con la evaluación desde cero y que el peso actúa en la dirección
   correcta. Solo necesita `gradle`.
+- `core-check/run.sh sim-body.kts`: simulación de usuarios. Cada usuario simulado tiene su forma de hacer
+  sentadillas, de sostener el teléfono y de hacer trampa acostado (almohadas, giro del teléfono); se preconfigura con
+  sus datos y se mide con datos nuevos, incluidas variantes de la trampa y 30 mañanas de alarmas. Los rangos de cada
+  rasgo son supuestos, no mediciones: sirve para comparar estrategias de aprendizaje, no para predecir cifras
+  reales. `SIM_USERS` y `SIM_SEED` cambian cuántos y cuáles. Con 100 usuarios que no se usaron para elegir las
+  reglas (`SIM_SEED=2000`): la trampa acostado contaba alguna sentadilla en el 16 % de los usuarios con la grilla
+  sola y en el 5 % con el genético (14 % si se recuestan 10° más que al preconfigurar; 40 % con una variante
+  extrema); usuarios con menos del 95 % de sus sentadillas contadas, 6 % → 1 %; con algún falso positivo de pie,
+  35 % → 17 %.
 - `tools/make_guides.py`: regenera los GIFs de postura (requiere Pillow).
 
 ## Limitaciones
