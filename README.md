@@ -3,7 +3,7 @@
 Alarma que **solo se apaga haciendo sentadillas**, al estilo de la misión «sentadillas» de Alarmy.
 Detecta el movimiento con los sensores del teléfono (sostenido contra el pecho). Antes de usarla, una fase de
 preconfiguración bayesiana la ajusta a ti con series de sentadillas, pruebas de falsación y preguntas de
-verificación. Mientras suena, cierra el menú de apagado para que no se pueda apagar el teléfono.
+verificación. Mientras suena, cierra el menú de apagado para que no se pueda apagar el teléfono..
 
 ## Obtener el APK
 
